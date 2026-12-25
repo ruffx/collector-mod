@@ -1,5 +1,6 @@
 import {
   ALL_GEAR_POOL,
+  CHAR_PERKS,
   CHARACTERS,
   CONFIG,
   GEAR_CATALOG,
@@ -172,6 +173,7 @@ export function createScreenController({ gameState, audio, setMode, onStartRun, 
     const p = run.player;
     const m = p.modules;
     const pool = [];
+
     if (!m.spray.evo && m.spray.lvl >= m.spray.max && p.synergy.pressure >= 2) {
       pool.push({ tag: 'EVO', evo: true, title: t('mod_evo_title'), desc: t('mod_evo_desc'), apply: () => { m.spray.evo = true; p.areaMult += 0.15; } });
     }
@@ -179,12 +181,43 @@ export function createScreenController({ gameState, audio, setMode, onStartRun, 
     if (!m.subwave.lvl) pool.push({ tag: 'NEW', title: loc(m.subwave.name), desc: t('mod_subwave_desc'), apply: () => { m.subwave.lvl = 1; } });
     if (!m.chain.lvl) pool.push({ tag: 'NEW', title: loc(m.chain.name), desc: t('mod_chain_desc'), apply: () => { m.chain.lvl = 1; } });
     if (!m.acid.lvl) pool.push({ tag: 'NEW', title: loc(m.acid.name), desc: t('mod_acid_desc'), apply: () => { m.acid.lvl = 1; } });
-    pool.push({ tag: 'GEAR', title: t('mod_gear_title'), desc: t('mod_gear_desc'), apply: () => { p.smokes++; p.decoys++; } });
-    pool.push({ tag: 'HEAL', title: t('mod_heal_title'), desc: t('mod_heal_desc'), apply: () => { p.maxHp += 15; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35); } });
+
+    const charPerks = (CHAR_PERKS[p.charId] || []).filter((pk) => !p.perks[pk.id]);
+    if (charPerks.length) {
+      const pk = charPerks[(Math.random() * charPerks.length) | 0];
+      pool.push({
+        tag: 'CLASS',
+        title: loc(pk.title),
+        desc: loc(pk.desc),
+        apply: () => {
+          p.perks[pk.id] = true;
+          if (pk.id === 'tape_cans') { p.smokes += 2; p.decoys += 2; }
+          if (pk.id === 'rust_plate') { p.maxHp += 35; p.hp = Math.min(p.maxHp, p.hp + 35); }
+          if (pk.id === 'volt_crit') { p.critChance = Math.min(0.85, p.critChance + 0.16); p.critMult += 0.2; }
+          if (pk.id === 'rush_cd') { p.dashCooldownMax *= 0.75; p.speed *= 1.12; }
+          if (pk.id === 'tag_xp') { p.synergy.pressure += 2; }
+        },
+      });
+    }
+
+    pool.push(
+      { tag: 'STAT', title: t('perk_dmg_t'), desc: t('perk_dmg_d'), apply: () => { p.dmgMult *= 1.16; } },
+      { tag: 'STAT', title: t('perk_rate_t'), desc: t('perk_rate_d'), apply: () => { p.rateMult *= 1.14; } },
+      { tag: 'STAT', title: t('perk_area_t'), desc: t('perk_area_d'), apply: () => { p.areaMult += 0.16; } },
+      { tag: 'STAT', title: t('perk_spd_t'), desc: t('perk_spd_d'), apply: () => { p.speed *= 1.10; } },
+      { tag: 'STAT', title: t('perk_crit_t'), desc: t('perk_crit_d'), apply: () => { p.critChance = Math.min(0.9, p.critChance + 0.08); } },
+      { tag: 'STAT', title: t('perk_loot_t'), desc: t('perk_loot_d'), apply: () => { p.coinMult *= 1.18; } },
+      { tag: 'STAT', title: t('perk_vamp_t'), desc: t('perk_vamp_d'), apply: () => { p.maxHp += 14; p.hp = Math.min(p.maxHp, p.hp + 14); p.regenPerSec += 1.2; } },
+      { tag: 'GEAR', title: t('mod_gear_title'), desc: t('mod_gear_desc'), apply: () => { p.smokes++; p.decoys++; } },
+      { tag: 'HEAL', title: t('mod_heal_title'), desc: t('mod_heal_desc'), apply: () => { p.maxHp += 15; p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35); } },
+    );
+
+    const shuffled = pool.slice().sort(() => Math.random() - 0.5);
+    const picks = shuffled.slice(0, 3);
 
     elCardsList.innerHTML = '';
     elLevelUpSub.textContent = `${t('levelup_sub')} ${p.level}`;
-    for (const c of pool.slice(0, 3)) {
+    for (const c of picks) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `card-btn${c.evo ? ' card-evo' : ''}`;
@@ -332,6 +365,7 @@ export function createScreenController({ gameState, audio, setMode, onStartRun, 
     ];
     elSummaryGrid.innerHTML = cells.map(([l, v]) => `<div class="record-cell"><span class="record-label">${l}</span><span class="record-value">${v}</span></div>`).join('');
   }
+
   function renderUpgradesScreen() {
     elCurrency.textContent = gameState.meta.currency;
     elUpgradeList.innerHTML = '';
@@ -404,42 +438,80 @@ export function createScreenController({ gameState, audio, setMode, onStartRun, 
     const run = gameState.run;
     if (!run) return;
     const p = run.player;
-    const ch = CHARACTERS[p.charId];
-    const st = noiseStage;
+    const ch = CHARACTERS[p.charId] || CHARACTERS.sub;
+    const st = noiseStage || { label: t('noise_quiet'), color: '#7d7052' };
     const hpPct = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100));
     elHpFill.style.width = `${hpPct}%`;
-    elHpFill.style.background = hpPct < 30 ? '#9c362a' : hpPct < 60 ? '#b85a28' : '#8c7b57';
     elHpText.textContent = `${Math.max(0, Math.ceil(p.hp))}/${Math.ceil(p.maxHp)}`;
-    elResLabel.textContent = loc(ch.resource.unit) || 'RES';
+    elLvlVal.textContent = p.level;
+    elResLabel.textContent = loc(ch.resource.name);
     elResFill.style.width = `${Math.max(0, Math.min(100, (p.resource / p.resourceMax) * 100))}%`;
-    elResFill.style.background = ch.color;
     elResText.textContent = `${Math.floor(p.resource)}/${p.resourceMax}`;
-    elSkillStatus.textContent = p.activeCooldown > 0 ? `${p.activeCooldown.toFixed(1)}${t('sec_short')}` : p.resource < ch.active.cost ? `${ch.active.cost}` : t('ready_skill');
-    elBtnSkill.disabled = p.activeCooldown > 0 || p.resource < ch.active.cost;
     elNoiseStatus.textContent = st.label;
     elNoiseStatus.style.color = st.color;
+
+    const skillReady = p.activeCooldown <= 0 && p.resource >= ch.active.cost;
+    elSkillStatus.textContent = skillReady ? t('ready_skill') : `${Math.max(0, p.activeCooldown).toFixed(1)}${t('sec_short')}`;
+    if (elBtnSkill) {
+      const cdRatio = ch.active.cooldown > 0 ? Math.max(0, Math.min(1, p.activeCooldown / ch.active.cooldown)) : 0;
+      elBtnSkill.style.setProperty('--cd', String(cdRatio));
+      elBtnSkill.classList.toggle('ready', skillReady);
+      elBtnSkill.classList.toggle('cooldown', p.activeCooldown > 0);
+    }
+
     elSmokeCnt.textContent = p.smokes;
     elDecoyCnt.textContent = p.decoys;
     elCoins.textContent = run.coins;
-    elLvlVal.textContent = p.level;
-    elTime.textContent = run.time.toFixed(1);
-    updateDashButton();
+    elTime.textContent = `${run.time.toFixed(1)}${t('sec_short')}`;
+    if (typeof updateDashButton === 'function') updateDashButton();
   }
-  function bindEvents(resetMetaCallback) {
+
+  function bindEvents() {
+    document.getElementById('btn-play').addEventListener('click', () => { audio.playFX('click'); onStartRun(); });
+    document.getElementById('btn-char').addEventListener('click', () => { audio.playFX('click'); renderCharAndMapSelect(); setMode('char'); });
+    document.getElementById('btn-stash').addEventListener('click', () => { audio.playFX('click'); renderStashScreen(); setMode('stash'); });
+    document.getElementById('btn-upgrades').addEventListener('click', () => { audio.playFX('click'); renderUpgradesScreen(); setMode('upgrades'); });
+    document.getElementById('btn-settings').addEventListener('click', () => { audio.playFX('click'); setMode('settings'); });
+    document.getElementById('btn-records').addEventListener('click', () => { audio.playFX('click'); renderRecordsScreen(); setMode('records'); });
+    document.getElementById('btn-resume').addEventListener('click', () => { audio.playFX('click'); setMode('playing'); });
+    document.getElementById('btn-quit-up').addEventListener('click', () => { audio.playFX('click'); onEndRun(t('quit_msg'), true); });
+    document.getElementById('btn-retry').addEventListener('click', () => { audio.playFX('click'); onStartRun(); });
+    document.getElementById('btn-menu').addEventListener('click', () => { audio.playFX('click'); setMode('menu'); });
+
+    for (const id of ['btn-char-back', 'btn-stash-back', 'btn-upgrades-back', 'btn-settings-back', 'btn-records-back']) {
+      document.getElementById(id).addEventListener('click', () => { audio.playFX('click'); setMode('menu'); });
+    }
+
+    document.getElementById('btn-equip-best').addEventListener('click', () => {
+      const stash = gameState.meta.stash;
+      for (const sl of GEAR_SLOTS) {
+        let best = null;
+        for (const it of stash.inventory) if (it.slotId === sl.id && (!best || it.score > best.score)) best = it;
+        if (best) stash.equipped[sl.id] = best.uid;
+      }
+      saveMeta(gameState.meta);
+      renderStashScreen();
+    });
+
     elBtnSpinRoulette.addEventListener('click', () => {
       if (rouletteSpinning || rouletteSpunOnce) return;
       rouletteSpinning = true;
+      rouletteSpunOnce = true;
       elBtnSpinRoulette.disabled = true;
       elRouletteResult.textContent = t('roulette_spinning');
       const winDef = rollBossGearDef();
-      const winInst = rollGearInstance(winDef);
-      const winRar = getRarityById(winInst.rarityId);
-      const winIdx = 24;
+      const inst = rollGearInstance(winDef);
+      gameState.meta.stash.inventory.unshift(inst);
+      if (!gameState.meta.stash.equipped[inst.slotId]) gameState.meta.stash.equipped[inst.slotId] = inst.uid;
+      gameState.selectedStashUid = inst.uid;
+      saveMeta(gameState.meta);
+
+      const items = [];
+      for (let i = 0; i < 24; i++) items.push(i === 19 ? winDef : ALL_GEAR_POOL[(Math.random() * ALL_GEAR_POOL.length) | 0]);
       elRouletteTrack.innerHTML = '';
       elRouletteTrack.style.transition = 'none';
       elRouletteTrack.style.transform = 'translateX(0px)';
-      for (let i = 0; i < 30; i++) {
-        const def = i === winIdx ? winDef : ALL_GEAR_POOL[(Math.random() * ALL_GEAR_POOL.length) | 0];
+      for (const def of items) {
         const r = getRarityById(def.rarityId);
         const div = document.createElement('div');
         div.className = 'roulette-item rarity-border';
@@ -447,109 +519,86 @@ export function createScreenController({ gameState, audio, setMode, onStartRun, 
         div.innerHTML = `<img src="${getGearIconDataURL(def.icon, r.color)}"><span>${loc(def.name)}</span>`;
         elRouletteTrack.appendChild(div);
       }
-      audio.playFX('spin');
-      const targetOffset = (winIdx * 92) - ((elRouletteTrack.parentElement.clientWidth || 480) / 2) + 42;
       requestAnimationFrame(() => {
-        elRouletteTrack.style.transition = 'transform 2.2s cubic-bezier(0.12, 0.85, 0.18, 1)';
-        elRouletteTrack.style.transform = `translateX(-${targetOffset}px)`;
+        elRouletteTrack.style.transition = 'transform 2.2s cubic-bezier(0.12, 0.85, 0.2, 1)';
+        elRouletteTrack.style.transform = 'translateX(-1640px)';
       });
       setTimeout(() => {
-        gameState.meta.stash.inventory.push(winInst);
-        saveMeta(gameState.meta);
-        elRouletteResult.innerHTML = `<img src="${getGearIconDataURL(winInst.icon, winRar.color)}" style="width:40px;height:40px;image-rendering:pixelated;"><div><b>${loc(winInst.name)}</b> ${renderRarityFrameById(winInst.rarityId)} (${t('roll_lbl')} ${winInst.rollPct}%)<br><span class="stat-buff">${formatStatLabel(winInst.buffKey, winInst.buffVal, false, getLang())}</span> · <span class="stat-debuff">${formatStatLabel(winInst.debuffKey, winInst.debuffVal, true, getLang())}</span></div>`;
-        elRoulettePity.textContent = gameState.meta.pity;
-        audio.playFX(winInst.rarityId === 'mythic' ? 'evo' : 'pickup');
         rouletteSpinning = false;
-        rouletteSpunOnce = true;
+        const r = getRarityById(inst.rarityId);
+        elRouletteResult.innerHTML = `${t('in_bag')}: <b style="color:${r.color}">${loc(inst.name)}</b> (${inst.score} ${t('pts_lbl')})`;
+        elRoulettePity.textContent = gameState.meta.pity;
         elBtnSpinRoulette.classList.add('hidden');
         elBtnRouletteContinue.classList.remove('hidden');
-      }, 2280);
+      }, 2250);
     });
 
     elBtnRouletteContinue.addEventListener('click', () => {
-      if (rouletteSpinning) return;
       audio.playFX('click');
-      const run = gameState.run;
-      if (run) {
-        run.pendingBossRoulette = false;
-        if (run.pendingLevelUps > 0) openLevelUpModal(() => {});
-        else setMode('playing');
-      } else {
-        setMode('menu');
-      }
+      setMode('playing');
     });
 
-    document.getElementById('btn-stash-best').addEventListener('click', () => {
-      const stash = gameState.meta.stash;
-      for (const sl of GEAR_SLOTS) {
-        let best = null;
-        for (const inst of stash.inventory) if (inst.slotId === sl.id && (!best || inst.score > best.score)) best = inst;
-        if (best) stash.equipped[sl.id] = best.uid;
-      }
-      saveMeta(gameState.meta);
-      renderStashScreen();
-    });
-
-    document.getElementById('btn-play').addEventListener('click', () => { audio.playFX('click'); renderCharAndMapSelect(); setMode('char'); });
-    document.getElementById('btn-char-start').addEventListener('click', onStartRun);
-    document.getElementById('btn-stash').addEventListener('click', () => { audio.playFX('click'); renderStashScreen(); setMode('stash'); });
-    document.getElementById('btn-stash-back').addEventListener('click', () => { audio.playFX('click'); updateMenuMeta(); setMode('menu'); });
-    document.getElementById('btn-upgrades').addEventListener('click', () => { audio.playFX('click'); renderUpgradesScreen(); setMode('upgrades'); });
-    document.getElementById('btn-settings').addEventListener('click', () => { audio.playFX('click'); renderControlToggle(); renderAudioControls(); setMode('settings'); });
-    document.getElementById('btn-records').addEventListener('click', () => { audio.playFX('click'); renderRecordsScreen(); setMode('records'); });
-    for (const id of ['btn-char-back', 'btn-settings-back', 'btn-records-back', 'btn-back', 'btn-summary-menu']) {
-      document.getElementById(id).addEventListener('click', () => { audio.playFX('click'); updateMenuMeta(); setMode('menu'); });
-    }
-    document.getElementById('btn-resume').addEventListener('click', () => { audio.playFX('click'); setMode('playing'); });
-    document.getElementById('btn-quit').addEventListener('click', () => { audio.playFX('click'); onEndRun(t('quit_msg'), false); });
-    document.getElementById('btn-summary-retry').addEventListener('click', () => { audio.playFX('click'); onStartRun(); });
-
-    document.getElementById('settings-tabs').addEventListener('click', (e) => {
-      const b = e.target.closest('.settings-tab-btn');
-      if (!b) return;
-      gameState.activeSettingsTab = b.dataset.tab;
-      document.querySelectorAll('#settings-tabs .settings-tab-btn').forEach((x) => x.classList.toggle('active', x.dataset.tab === b.dataset.tab));
-      document.querySelectorAll('#settings-screen .settings-section').forEach((s) => s.classList.toggle('hidden', s.dataset.section !== b.dataset.tab));
-    });
-    document.getElementById('lang-toggle').addEventListener('click', (e) => {
-      const b = e.target.closest('.lang-btn');
-      if (!b) return;
-      gameState.meta.settings.language = b.dataset.lang;
-      saveMeta(gameState.meta);
-      applyLanguage();
-    });
     elControlToggle.addEventListener('click', (e) => {
-      const b = e.target.closest('.ctrl-btn');
-      if (!b) return;
-      gameState.meta.settings.controlMode = b.dataset.mode;
+      const btn = e.target.closest('.ctrl-btn');
+      if (!btn) return;
+      gameState.meta.settings.controlMode = btn.dataset.mode === 'phone' ? 'phone' : 'pc';
       saveMeta(gameState.meta);
       renderControlToggle();
-      onUpdateTouch();
+      if (typeof onUpdateTouch === 'function') onUpdateTouch();
     });
-    elBtnMusicToggle.addEventListener('click', () => { gameState.meta.settings.musicEnabled = !gameState.meta.settings.musicEnabled; saveMeta(gameState.meta); renderAudioControls(); });
-    elMusicVolume.addEventListener('input', () => { gameState.meta.settings.musicVolume = (parseInt(elMusicVolume.value, 10) || 0) / 100; saveMeta(gameState.meta); renderAudioControls(); });
-    elBtnFxToggle.addEventListener('click', () => { gameState.meta.settings.fxEnabled = !gameState.meta.settings.fxEnabled; saveMeta(gameState.meta); renderAudioControls(); });
-    elFxVolume.addEventListener('input', () => { gameState.meta.settings.fxVolume = (parseInt(elFxVolume.value, 10) || 0) / 100; saveMeta(gameState.meta); renderAudioControls(); });
-    document.getElementById('btn-reset').addEventListener('click', () => {
-      resetMetaCallback();
-      elMenuMsg.textContent = t('data_reset_msg');
+
+    document.getElementById('lang-toggle').addEventListener('click', (e) => {
+      const btn = e.target.closest('.lang-btn');
+      if (!btn) return;
+      gameState.meta.settings.language = btn.dataset.lang === 'en' ? 'en' : 'ru';
+      saveMeta(gameState.meta);
       applyLanguage();
+    });
+
+    elBtnMusicToggle.addEventListener('click', () => {
+      gameState.meta.settings.musicEnabled = !gameState.meta.settings.musicEnabled;
+      saveMeta(gameState.meta);
+      renderAudioControls();
+    });
+    elMusicVolume.addEventListener('input', () => {
+      gameState.meta.settings.musicVolume = Number(elMusicVolume.value) / 100;
+      saveMeta(gameState.meta);
+      renderAudioControls();
+    });
+    elBtnFxToggle.addEventListener('click', () => {
+      gameState.meta.settings.fxEnabled = !gameState.meta.settings.fxEnabled;
+      saveMeta(gameState.meta);
+      renderAudioControls();
+    });
+    elFxVolume.addEventListener('input', () => {
+      gameState.meta.settings.fxVolume = Number(elFxVolume.value) / 100;
+      saveMeta(gameState.meta);
+      renderAudioControls();
+    });
+
+    document.getElementById('btn-reset-data').addEventListener('click', () => {
+      try { localStorage.removeItem(CONFIG.saveKey); } catch (_) {}
+      elMenuMsg.textContent = t('data_reset_msg');
+      setTimeout(() => { location.reload(); }, 350);
     });
   }
 
   return {
     t,
     loc,
-    setMenuMessage(msg) { elMenuMsg.textContent = msg; },
-    resetRouletteState,
-    openBossRouletteModal,
-    openLevelUpModal,
-    renderSummaryScreen,
-    renderControlToggle,
-    updateMenuMeta,
+    getLang,
     applyLanguage,
     syncModeScreens,
     updateHUD,
+    openLevelUpModal,
+    openBossRouletteModal,
+    renderStashScreen,
+    renderCharAndMapSelect,
+    renderRecordsScreen,
+    renderSummaryScreen,
+    renderUpgradesScreen,
+    renderControlToggle,
+    updateMenuMeta,
     bindEvents,
   };
 }
