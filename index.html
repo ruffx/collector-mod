@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>КОЛЛЕКТОР v3.6 — гетто-движ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<canvas id="elevator-canvas"></canvas>
+<div id="menu-vignette"></div>
+
+<div id="hud" class="hud hidden">
+  <div class="hud-row"><span class="label" data-i18n="hud_hp">HP</span><span class="bar-track"><div id="hpfill"></div></span><span id="hptext" class="val">110/110</span></div>
+  <div class="hud-row"><span class="label" id="res-label">дБ</span><span class="bar-track"><div id="resfill"></div></span><span id="restext" class="val">0/100</span></div>
+  <div class="hud-row"><span class="label" data-i18n="hud_skill">Скилл</span><span id="skill-status" style="flex:1;color:#ece5d0;font-size:10px;">—</span><span id="noise-status" class="hud-noise-pill">ТИХО</span></div>
+  <div class="hud-foot"><span><b id="time">0.0</b><span data-i18n="sec_short">с</span></span><span>Q:<b id="smoke-cnt">2</b> E:<b id="decoy-cnt">2</b></span><span>⬤ <b id="coins">0</b></span><span><span data-i18n="lvl_short">УР.</span><b id="lvlval">1</b></span></div>
+</div>
+<div id="seed-badge" class="seed-badge hidden">SEED: <b id="seedval">0</b></div>
+
+<div id="menu" class="overlay">
+  <div class="menu-shell">
+    <div class="menu-panel">
+      <h1 data-i18n="title">КОЛЛЕКТОР</h1>
+      <div class="subtitle" data-i18n="subtitle">// гетто-вылазка · босс-рулетка и шмот · v3.6 //</div>
+      <div class="menu-panel-buttons">
+        <button id="btn-play" class="btn-primary" type="button" data-i18n="btn_play">В ДВИЖ</button>
+        <button id="btn-stash" type="button" data-i18n="btn_stash">ШМОТ-ХАТА</button>
+        <button id="btn-upgrades" type="button" data-i18n="btn_upgrades">МАСТЕРСКАЯ</button>
+        <button id="btn-settings" type="button" data-i18n="btn_settings">НАСТРОЙКИ</button>
+        <button id="btn-records" type="button" data-i18n="btn_records">РЕКОРДЫ</button>
+      </div>
+      <div id="menu-message"></div>
+      <div class="meta-line"><span data-i18n="district">Район</span>: <b id="menu-map-name">ПОДЪЕЗД</b> · <span data-i18n="shells">Гильзы</span>: <b id="menu-currency">0</b> · <span data-i18n="record">Рекорд</span>: <b id="menu-best">0</b> <span data-i18n="sec_short">с</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="roulette-screen" class="overlay hidden">
+  <div class="sub-panel">
+    <h2 data-i18n="boss_roulette_title">ТРОФЕЙ ГЛАВАРЯ</h2>
+    <div style="font-size:13px;"><span data-i18n="pity_lbl">Pity</span>: <b id="roulette-pity">0</b>/30 · <span data-i18n="boss_free_spin">Бесплатная крутка!</span></div>
+    <div class="roulette-viewport"><div class="roulette-pointer"></div><div id="roulette-track" class="roulette-track"></div></div>
+    <div id="roulette-result" class="roulette-result" data-i18n="roulette_idle">Крути барабан — выбивай шмот со случайными статами!</div>
+    <div id="roulette-odds" class="roulette-odds"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;">
+      <button id="btn-spin-roulette" class="btn-primary" type="button" style="min-width:200px;border-color:#c93b3b;background:rgba(64,22,22,0.92);" data-i18n="spin_btn">КРУТИТЬ</button>
+      <button id="btn-roulette-continue" type="button" style="min-width:140px;" class="hidden" data-i18n="continue_run">В БОЙ</button>
+    </div>
+  </div>
+</div>
+
+<div id="stash-screen" class="overlay hidden">
+  <div class="stash-panel">
+    <h2 data-i18n="btn_stash">ШМОТ-ХАТА</h2>
+    <div class="stash-top-bar">
+      <div style="font-size:13px;"><span data-i18n="shells">Гильзы</span>: <b id="stash-currency">0</b> ⬤ · <span data-i18n="in_bag">В сумке</span>: <b id="stash-count">0</b></div>
+      <div style="display:flex;gap:8px;">
+        <button id="btn-stash-best" type="button" style="border-color:#6eb59e;color:#9cd4c1;" data-i18n="pick_best">ВЫБРАТЬ ЛУЧШЕЕ</button>
+        <button id="btn-stash-back" type="button" data-i18n="back">НАЗАД</button>
+      </div>
+    </div>
+    <div class="menu-settings-label" style="align-self:flex-start;" data-i18n="equipped_on_you">НАДЕТО НА ТЕБЕ</div>
+    <div id="stash-slots-grid" class="stash-slots-grid"></div>
+    <div class="stash-body">
+      <div class="stash-inv-col"><div class="menu-settings-label" data-i18n="stash_inv">ХАБАР / СОХРАНЁННЫЙ ШМОТ</div><div id="stash-inv-grid" class="stash-inv-grid"></div></div>
+      <div id="stash-detail-col" class="stash-detail-col"></div>
+    </div>
+    <div class="hint" data-i18n="stash_hint">Трофеи с главарей сохраняются автоматически со случайными роллами статов.</div>
+  </div>
+</div>
+
+<div id="char-screen" class="overlay hidden">
+  <div class="sub-panel">
+    <h2 data-i18n="btn_char">ТИП И РАЙОН</h2>
+    <div class="menu-settings-label" data-i18n="pick_char">ВЫБОР ТИПА</div>
+    <div class="char-select" id="char-select"></div>
+    <div class="char-detail-box" id="char-detail-box"></div>
+    <div class="menu-settings-label" style="margin-top:4px;" data-i18n="pick_map">ВЫБОР РАЙОНА (КАРТЫ)</div>
+    <div class="map-select" id="map-select"></div>
+    <div class="char-detail-box" id="map-detail-box"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:4px;">
+      <button id="btn-char-start" class="btn-primary" type="button" style="flex:1 1 180px;border-color:#a87b3e;color:#ece5d0;background:rgba(54,42,26,0.94);font-weight:bold;" data-i18n="btn_play">В ДВИЖ</button>
+      <button id="btn-char-back" type="button" style="flex:0 1 140px;min-width:120px;" data-i18n="back">НАЗАД</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings-screen" class="overlay hidden">
+  <div class="sub-panel">
+    <h2 data-i18n="btn_settings">НАСТРОЙКИ</h2>
+    <div class="settings-tabs" id="settings-tabs">
+      <button class="settings-tab-btn active" data-tab="controls" type="button" data-i18n="tab_controls">УПРАВЛЕНИЕ</button>
+      <button class="settings-tab-btn" data-tab="audio" type="button" data-i18n="tab_audio">ЗВУК</button>
+      <button class="settings-tab-btn" data-tab="language" type="button" data-i18n="tab_language">ЯЗЫК</button>
+    </div>
+    <div class="settings-section menu-settings" data-section="controls">
+      <div class="menu-settings-label" data-i18n="device_control">ДЕВАЙС / УПРАВЛЕНИЕ</div>
+      <div class="control-toggle" id="control-toggle">
+        <button class="ctrl-btn" data-mode="pc" type="button"><span data-i18n="ctrl_pc">ПК</span></button>
+        <button class="ctrl-btn" data-mode="phone" type="button"><span data-i18n="ctrl_phone">ТЕЛЕФОН</span></button>
+      </div>
+      <div class="hint" data-i18n="controls_hint">WASD/стрелки — шаг · C — тихо · F — огонь · Q — дым · E — маяк · SHIFT — рывок · SPACE — скилл · M — карта</div>
+    </div>
+    <div class="settings-section menu-settings hidden" data-section="audio">
+      <div class="menu-settings-label" data-i18n="tab_audio">ЗВУК</div>
+      <div class="audio-row"><span style="min-width:68px;" data-i18n="music_lbl">МУЗЫКА</span><button id="btn-music-toggle" class="small-toggle" type="button">ВКЛ</button><input id="music-volume" type="range" min="0" max="100" value="55"><span id="music-vol-val" style="min-width:34px;text-align:right;">55%</span></div>
+      <div class="audio-row"><span style="min-width:68px;">FX</span><button id="btn-fx-toggle" class="small-toggle" type="button">ВКЛ</button><input id="fx-volume" type="range" min="0" max="100" value="70"><span id="fx-vol-val" style="min-width:34px;text-align:right;">70%</span></div>
+    </div>
+    <div class="settings-section menu-settings hidden" data-section="language">
+      <div class="menu-settings-label" data-i18n="tab_language">ЯЗЫК</div>
+      <div class="lang-toggle" id="lang-toggle">
+        <button class="lang-btn" data-lang="ru" type="button">🇷🇺 RU</button>
+        <button class="lang-btn" data-lang="en" type="button">🇬🇧 ENG</button>
+      </div>
+    </div>
+    <button id="btn-reset" type="button" style="border-color:#7d3026;color:#d68f86;" data-i18n="reset_data">СБРОС ДАННЫХ</button>
+    <button id="btn-settings-back" type="button" data-i18n="back">НАЗАД</button>
+  </div>
+</div>
+
+<div id="records-screen" class="overlay hidden">
+  <div class="sub-panel">
+    <h2 data-i18n="btn_records">РЕКОРДЫ</h2>
+    <div class="records-grid" id="records-grid"></div>
+    <div class="meta-line"><span data-i18n="seed_ref">Seed ссылки</span>: <b id="menu-seed">случайный</b></div>
+    <button id="btn-records-back" type="button" data-i18n="back">НАЗАД</button>
+  </div>
+</div>
+
+<div id="levelup" class="overlay hidden">
+  <h2 data-i18n="levelup_title">ВЫЛАЗКА — ВЫБОР</h2>
+  <div class="subtitle" id="levelup-sub">Выберите 1 из 3 доработок</div>
+  <div id="cards-list" class="cards-wrap"></div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <h2 data-i18n="pause_title">ПАУЗА</h2>
+  <button id="btn-resume" type="button" data-i18n="resume">ПРОДОЛЖИТЬ</button>
+  <button id="btn-quit" type="button" data-i18n="quit_up">ВЫЙТИ НАВЕРХ</button>
+  <div class="hint" data-i18n="pause_hint">C — тихий режим · F — огонь · Q — дым · E — маяк · M — карта · ESC/P — продолжить</div>
+</div>
+
+<div id="summary" class="overlay hidden">
+  <div class="sub-panel">
+    <h2 data-i18n="summary_title">ВЫЛАЗКА ЗАВЕРШЕНА</h2>
+    <div class="subtitle" id="summary-reason"></div>
+    <div class="records-grid" id="summary-grid"></div>
+    <button id="btn-summary-retry" class="btn-primary" type="button" data-i18n="retry">СПУСК СНОВА</button>
+    <button id="btn-summary-menu" type="button" data-i18n="to_menu">В МЕНЮ</button>
+  </div>
+</div>
+
+<div id="upgrades" class="overlay hidden">
+  <h2 data-i18n="btn_upgrades">МАСТЕРСКАЯ</h2>
+  <div style="font-size:16px; margin-bottom:6px;"><span data-i18n="shells">Гильзы</span>: <b id="currency">0</b> ⬤</div>
+  <div style="font-size:11px; color:#b85a4c; margin-bottom:4px; text-align:center;" data-i18n="workshop_warn">Внимание: каждое улучшение в Мастерской даёт побочный дебафф!</div>
+  <div id="upgrade-list"></div>
+  <button id="btn-back" type="button" data-i18n="back">НАЗАД</button>
+</div>
+
+<div id="touch-controls" class="hidden">
+  <div id="joystick-zone"></div>
+  <div id="joystick-base" class="touch-base hidden"><div id="joystick-knob" class="touch-knob"></div></div>
+  <button id="btn-touch-smoke"   class="touch-btn touch-btn-smoke"   type="button" data-i18n="smoke_short">ДЫМ</button>
+  <button id="btn-touch-decoy"   class="touch-btn touch-btn-decoy"   type="button" data-i18n="decoy_short">МАЯК</button>
+  <button id="btn-touch-stealth" class="touch-btn touch-btn-stealth" type="button" data-i18n="stealth_short">ТИХО</button>
+  <button id="btn-touch-skill"   class="touch-btn touch-btn-skill"   type="button" data-i18n="skill_short">СКИЛЛ</button>
+  <button id="btn-dash"          class="touch-btn touch-btn-dash"    type="button" data-i18n="dash_short">РЫВОК</button>
+  <button id="btn-touch-pause"   class="touch-btn touch-btn-pause"   type="button">❚❚</button>
+  <button id="btn-touch-map"     class="touch-btn touch-btn-map"     type="button">M</button>
+  <button id="btn-touch-fs"      class="touch-btn touch-btn-fs"      type="button" title="Fullscreen">⛶</button>
+</div>
+
+<div id="transition-fade"><span id="transition-label"></span></div>
+
+<div id="rotate-hint">
+  <div style="font-size:32px;color:#a87b3e;">⟳</div>
+  <h2 style="font-size:18px;letter-spacing:2px;color:#dcd4be;" data-i18n="rotate_title">ПОВЕРНИТЕ ТЕЛЕФОН</h2>
+  <div style="font-size:12px;color:#8c7b57;" data-i18n="rotate_desc">В горизонтальном режиме игра разворачивается на весь экран.</div>
+  <button id="btn-fs-landscape" type="button" style="min-width:200px;padding:10px 18px;background:#2e2416;border:2px solid #a87b3e;color:#ece5d0;font-family:inherit;" data-i18n="fullscreen">НА ВЕСЬ ЭКРАН</button>
+  <button id="btn-rotate-dismiss" type="button" style="min-width:200px;padding:8px 18px;background:transparent;border:1px solid #433c2e;color:#8c7b57;font-family:inherit;font-size:11px;" data-i18n="continue_anyway">ПРОДОЛЖИТЬ ТАК</button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
